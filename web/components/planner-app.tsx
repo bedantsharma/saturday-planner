@@ -29,23 +29,48 @@ export function PlannerApp() {
     if (id === active.id) startNew();
   };
 
-  // The backend runs on Render's free plan, which sleeps when idle. Ping it on load.
+  // The backend runs on Render's free plan, which sleeps when idle and can take a minute or more
+  // to wake. Keep pinging until it answers, retry on any error status (Render answers 502/503
+  // while it wakes or redeploys), keep checking in the background if it is down, and check
+  // again whenever the tab comes back into view.
   const [server, setServer] = useState<ServerState>("waking");
   useEffect(() => {
     let cancelled = false;
-    const ping = async (tries: number) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let failures = 0;
+    const ping = async () => {
+      clearTimeout(timer);
+      let ok = false;
       try {
-        const res = await fetch(`${API_URL}/health`, { cache: "no-store" });
-        if (!cancelled) setServer(res.ok ? "ready" : "down");
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 20_000);
+        const res = await fetch(`${API_URL}/health`, { cache: "no-store", signal: ctrl.signal });
+        clearTimeout(t);
+        ok = res.ok;
       } catch {
-        if (cancelled) return;
-        if (tries > 0) setTimeout(() => ping(tries - 1), 5000);
-        else setServer("down");
+        ok = false;
       }
+      if (cancelled) return;
+      if (ok) {
+        failures = 0;
+        setServer("ready");
+        timer = setTimeout(ping, 60_000);
+        return;
+      }
+      failures++;
+      // About two minutes of tries counts as still waking; after that call it down but keep trying.
+      setServer(failures >= 12 ? "down" : "waking");
+      timer = setTimeout(ping, failures >= 12 ? 15_000 : 5_000);
     };
-    ping(12);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void ping();
+    };
+    void ping();
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 
@@ -168,9 +193,9 @@ function ChatHistory({
 
 function ServerBadge({ state }: { state: ServerState }) {
   const map = {
-    waking: { dot: "bg-amber-400 animate-pulse", text: "Waking the agent server (free plan, can take ~30s)" },
+    waking: { dot: "bg-amber-400 animate-pulse", text: "Waking the agent server (free plan, can take up to a minute)" },
     ready: { dot: "bg-emerald-500", text: "Agent server ready" },
-    down: { dot: "bg-red-500", text: "Agent server not reachable right now" },
+    down: { dot: "bg-red-500", text: "Agent server not reachable right now, still retrying" },
   } as const;
   const s = map[state];
   return (

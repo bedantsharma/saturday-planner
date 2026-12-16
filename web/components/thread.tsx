@@ -113,7 +113,7 @@ function AssistantMessage() {
           Text: MarkdownText,
           tools: { Fallback: TraceStep },
           data: {
-            by_name: { a2ui: PlanPart, clarify: ClarifyPart, error: ErrorPart },
+            by_name: { a2ui: PlanPart, clarify: ClarifyPart, error: ErrorPart, notice: NoticePart },
             Fallback: () => null,
           },
         }}
@@ -162,7 +162,17 @@ function ClarifyPart({ data }: DataMessagePartProps<{ questions: string[]; sugge
   );
 }
 
-function ErrorPart({ data }: DataMessagePartProps<{ message: string; retryable?: boolean }>) {
+function NoticePart({ data }: DataMessagePartProps<{ kind?: string; message: string }>) {
+  return (
+    <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+      <span className="mt-0.5 font-semibold">Rate limit</span>
+      <span>{data.message}</span>
+    </div>
+  );
+}
+
+function ErrorPart({ data }: DataMessagePartProps<{ message: string; kind?: string; retryable?: boolean }>) {
+  const rateLimited = data.kind === "rate_limit";
   const aui = useAui();
   const isRunning = useAuiState((s) => s.thread.isRunning);
   const lastUserText = useAuiState((s) => {
@@ -170,12 +180,16 @@ function ErrorPart({ data }: DataMessagePartProps<{ message: string; retryable?:
     return last?.parts.map((p) => (p.type === "text" ? p.text : "")).join("") ?? "";
   });
   return (
-    <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm">
-      <p className="font-medium text-red-800">Something went wrong</p>
-      <p className="mt-1 text-red-700">{data.message}</p>
+    <div
+      className={`rounded-2xl border p-4 text-sm ${rateLimited ? "border-amber-300 bg-amber-50" : "border-red-200 bg-red-50"}`}
+    >
+      <p className={`font-medium ${rateLimited ? "text-amber-900" : "text-red-800"}`}>
+        {rateLimited ? "Rate limited by the AI model provider" : "Something went wrong"}
+      </p>
+      <p className={`mt-1 ${rateLimited ? "text-amber-800" : "text-red-700"}`}>{data.message}</p>
       {data.retryable && lastUserText ? (
         <button
-          className="mt-3 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+          className={`mt-3 rounded-lg px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50 ${rateLimited ? "bg-amber-700" : "bg-red-700"}`}
           disabled={isRunning}
           onClick={() => aui.thread().append(lastUserText)}
         >

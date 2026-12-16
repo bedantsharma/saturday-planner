@@ -1,3 +1,4 @@
+import { isRateLimit } from "./llm.ts";
 import { createUIMessageStream, type UIMessage } from "ai";
 import { buildAgent, type AgentEvent, getModel } from "./agent.ts";
 import { newRunContext } from "./context.ts";
@@ -47,13 +48,23 @@ export function buildPrompt(messages: UIMessage[]) {
   return history ? `Conversation so far:\n${history}\n\nLatest message from the user:\n${latest}\n\nCombine everything the user has told you so far.` : latest;
 }
 
-export function friendlyError(raw: string) {
+export type FriendlyError = { kind: "rate_limit" | "config" | "other"; message: string };
+
+export function classifyError(raw: string): FriendlyError {
   const r = raw.toLowerCase();
-  if (r.includes("quota") || r.includes("429") || r.includes("resource_exhausted") || r.includes("rate"))
-    return "The AI model is busy or out of quota right now. Please try again in a minute.";
+  if (isRateLimit(raw))
+    return {
+      kind: "rate_limit",
+      message:
+        "Google's Gemini API is rate limiting this app right now: our free quota got more requests than it allows, and the backup models were busy too. This is a limit on the model provider's side, not a bug in the planner. Please wait a minute and try again.",
+    };
   if (r.includes("not configured") || r.includes("api key") || r.includes("401") || r.includes("403") || r.includes("permission"))
-    return "The server can't reach the AI model (its key isn't set up correctly). Please try again later.";
-  return "Something went wrong while planning. Please try again.";
+    return { kind: "config", message: "The server can't reach the AI model (its key isn't set up correctly). Please try again later." };
+  return { kind: "other", message: "Something went wrong while planning. Please try again." };
+}
+
+export function friendlyError(raw: string) {
+  return classifyError(raw).message;
 }
 
 
@@ -147,7 +158,8 @@ export function runChat(messages: UIMessage[], sessionId: string, opts: { model?
       }
       if (lastError) {
         console.error("[agent]", lastError);
-        writer.write({ type: "data-error", data: { message: friendlyError(lastError), retryable: true } } as never);
+        const { kind, message } = classifyError(lastError);
+        writer.write({ type: "data-error", data: { message, kind, retryable: true } } as never);
       }
       writer.write({ type: "data-trace", data: { kind: "end", at: Date.now() } } as never);
     },

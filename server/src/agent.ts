@@ -78,8 +78,16 @@ export function buildAgent(ctx: RunContext, opts: { model?: ReturnType<typeof ge
       thinkingLevel: (process.env.THINKING_LEVEL as "low" | "medium" | "high") ?? "low",
     },
     // Retries 429s with backoff, then falls back to MODEL_FALLBACKS (see llm.ts).
-    streamFn: createRunStreamFn(models.streamSimple.bind(models), (id) => models.getModel(PROVIDER, id) ?? undefined, (msg) =>
-      console.warn(`[llm ${ctx.runId}] ${msg}`),
+    streamFn: createRunStreamFn(
+      models.streamSimple.bind(models),
+      (id) => models.getModel(PROVIDER, id) ?? undefined,
+      (msg) => console.warn(`[llm ${ctx.runId}] ${msg}`),
+      // Show the switch in the trace, so a slower or different answer isn't a mystery.
+      (from, to) =>
+        ctx.writer.write({
+          type: "data-notice",
+          data: { kind: "rate_limit", message: `${from} is rate limited by Google right now, so this plan continues on ${to}.` },
+        } as never),
     ),
     getApiKey: apiKeyFor,
     toolExecution: "parallel",

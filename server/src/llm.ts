@@ -49,7 +49,12 @@ export function fallbackModelIds(primary: string) {
 }
 
 /** A stream function for one run that retries rate limits and falls back to other models. */
-export function createRunStreamFn(streamSimple: StreamSimple, getModel: GetModel, log: (msg: string) => void): StreamFn {
+export function createRunStreamFn(
+  streamSimple: StreamSimple,
+  getModel: GetModel,
+  log: (msg: string) => void,
+  onFallback?: (from: string, to: string) => void,
+): StreamFn {
   let pinned: Parameters<StreamFn>[0] | undefined;
 
   return async (model, context, options) => {
@@ -78,6 +83,7 @@ export function createRunStreamFn(streamSimple: StreamSimple, getModel: GetModel
       if (m !== model && !pinned) {
         pinned = m;
         log(`using fallback model ${m.id} for the rest of this run`);
+        onFallback?.(model.id, m.id);
       }
       // Hand back a stream that starts with the event we already read.
       const out = createAssistantMessageEventStream();
