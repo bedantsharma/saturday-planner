@@ -17,6 +17,20 @@ interface CachedPage {
   text: string;
   fetchedAt: number;
   via: "direct" | "tavily-extract";
+  /** The page's own preview image (og:image / twitter:image), if any. */
+  image?: string;
+}
+
+function metaImage(document: { querySelector(sel: string): { getAttribute(name: string): string | null } | null }, base: string) {
+  for (const sel of ['meta[property="og:image"]', 'meta[name="og:image"]', 'meta[name="twitter:image"]', 'meta[property="twitter:image"]']) {
+    const v = document.querySelector(sel)?.getAttribute("content");
+    if (!v) continue;
+    try {
+      const u = new URL(v, base);
+      if (u.protocol === "https:") return u.toString();
+    } catch {}
+  }
+  return undefined;
 }
 
 // Whole cleaned pages in an LRU cache (50 pages, 30 minutes), shared across requests.
@@ -41,9 +55,10 @@ async function fetchDirect(url: string, signal?: AbortSignal): Promise<CachedPag
   if (!type.includes("html") && !type.includes("text")) throw new Error(`Not a web page (${type || "unknown type"})`);
   const html = await res.text();
   const { document } = parseHTML(html);
+  const image = metaImage(document as never, res.url || url);
   const article = new Readability(document as unknown as Document).parse();
   const text = clean(article?.textContent ?? document.body?.textContent ?? "");
-  return { title: article?.title || document.title || url, text, fetchedAt: Date.now(), via: "direct" };
+  return { title: article?.title || document.title || url, text, fetchedAt: Date.now(), via: "direct", image };
 }
 
 async function fetchViaTavily(url: string, signal?: AbortSignal): Promise<CachedPage | undefined> {
@@ -74,7 +89,7 @@ async function loadPage(url: string, signal?: AbortSignal): Promise<CachedPage> 
   // Pages built with JavaScript come back nearly empty; try the extract service once.
   if (!page || page.text.length < 400) {
     const extracted = await fetchViaTavily(url, signal).catch(() => undefined);
-    if (extracted && extracted.text.length > (page?.text.length ?? 0)) page = extracted;
+    if (extracted && extracted.text.length > (page?.text.length ?? 0)) page = { ...extracted, image: page?.image };
   }
   if (!page || page.text.length < 200) {
     throw new Error(`Couldn't read this page (${directError?.message ?? "almost no text"}). Skip it and try another result.`);
@@ -105,7 +120,8 @@ export function createFetchPageTool(ctx: RunContext): AgentTool<typeof params> {
         text: `${prev?.text ?? ""}\n${page.title}\n${chunk}`,
         kind: "page",
       });
-      const header = `${page.title}\n${p.url}\nWindow ${n} of ${total}${n < total ? ` (more available: call again with window ${n + 1})` : " (end of page)"}\n\n`;
+      if (page.image) ctx.images.set(page.image, { description: page.title, pageUrl: p.url });
+      const header = `${page.title}\n${p.url}\n${page.image ? `Image: ${page.image}\n` : ""}Window ${n} of ${total}${n < total ? ` (more available: call again with window ${n + 1})` : " (end of page)"}\n\n`;
       return textResult(header + chunk, {
         summary: `${page.title.slice(0, 70)} (window ${n}/${total})`,
         url: p.url,

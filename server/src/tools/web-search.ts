@@ -16,18 +16,37 @@ interface SearchHit {
   snippet: string;
 }
 
-async function tavilySearch(query: string, max: number, signal?: AbortSignal): Promise<SearchHit[]> {
+interface SearchImage {
+  url: string;
+  description: string;
+}
+
+interface SearchResult {
+  hits: SearchHit[];
+  images: SearchImage[];
+}
+
+async function tavilySearch(query: string, max: number, signal?: AbortSignal): Promise<SearchResult> {
   const key = process.env.TAVILY_API_KEY;
   if (!key) throw new Error("No search key configured");
   const res = await fetch("https://api.tavily.com/search", {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-    body: JSON.stringify({ query, search_depth: "basic", max_results: max, include_answer: false }),
+    body: JSON.stringify({ query, search_depth: "basic", max_results: max, include_answer: false, include_images: true, include_image_descriptions: true }),
     signal: AbortSignal.any([AbortSignal.timeout(12000), ...(signal ? [signal] : [])]),
   });
   if (!res.ok) throw new Error(`Search service returned ${res.status}`);
-  const data = (await res.json()) as { results?: { title: string; url: string; content: string }[] };
-  return (data.results ?? []).map((r) => ({ title: r.title, url: r.url, snippet: (r.content ?? "").slice(0, 600) }));
+  const data = (await res.json()) as {
+    results?: { title: string; url: string; content: string }[];
+    images?: (string | { url: string; description?: string })[];
+  };
+  return {
+    hits: (data.results ?? []).map((r) => ({ title: r.title, url: r.url, snippet: (r.content ?? "").slice(0, 600) })),
+    images: (data.images ?? [])
+      .map((im) => (typeof im === "string" ? { url: im, description: "" } : { url: im.url, description: (im.description ?? "").slice(0, 140) }))
+      .filter((im) => /^https:\/\//.test(im.url))
+      .slice(0, 5),
+  };
 }
 
 export function createWebSearchTool(ctx: RunContext): AgentTool<typeof params> {
@@ -40,14 +59,15 @@ export function createWebSearchTool(ctx: RunContext): AgentTool<typeof params> {
     execute: async (_id, p, signal) => {
       const max = p.max_results ?? 6;
       let hits: SearchHit[] = [];
+      let images: SearchImage[] = [];
       let failure: string | undefined;
       const cached = searchCache.get(searchKey(p.query));
-      if (cached?.length) {
-        hits = cached;
+      if (cached?.hits?.length) {
+        ({ hits, images } = cached);
       } else {
         try {
-          hits = await tavilySearch(p.query, max, signal);
-          if (hits.length) searchCache.set(searchKey(p.query), hits);
+          ({ hits, images } = await tavilySearch(p.query, max, signal));
+          if (hits.length) searchCache.set(searchKey(p.query), { hits, images });
         } catch (err) {
           failure = (err as Error).message;
         }
@@ -55,7 +75,11 @@ export function createWebSearchTool(ctx: RunContext): AgentTool<typeof params> {
 
       if (hits.length) {
         for (const h of hits) ctx.sources.set(h.url, { url: h.url, title: h.title, text: `${h.title} ${h.snippet}`, kind: "search" });
-        const text = hits.map((h, i) => `${i + 1}. ${h.title}\n   ${h.url}\n   ${h.snippet}`).join("\n\n");
+        for (const im of images) ctx.images.set(im.url, { description: im.description });
+        let text = hits.map((h, i) => `${i + 1}. ${h.title}\n   ${h.url}\n   ${h.snippet}`).join("\n\n");
+        if (images.length) {
+          text += `\n\nImages (use one as a stop's image_url only if its description shows that place):\n${images.map((im) => `- ${im.url}${im.description ? ` | ${im.description}` : ""}`).join("\n")}`;
+        }
         return textResult(text, { summary: `${hits.length} results${cached ? " (cached)" : ""}`, hits: hits.map((h) => ({ title: h.title, url: h.url })) });
       }
 

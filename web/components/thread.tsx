@@ -127,7 +127,7 @@ function ThinkingIndicator() {
   const running = useAuiState((s) => s.message.status?.type === "running");
   const empty = useAuiState((s) => s.message.parts.filter((p) => p.type !== "data").length === 0);
   if (!running || !empty) return null;
-  return <p className="animate-pulse text-sm text-[var(--muted)]">Starting the agent...</p>;
+  return <p className="animate-pulse text-sm text-[var(--muted)]">Thinking...</p>;
 }
 
 function MarkdownText() {

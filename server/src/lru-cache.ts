@@ -52,4 +52,7 @@ export class LruCache<V> {
 export const searchKey = (query: string) => query.trim().toLowerCase().replace(/\s+/g, " ");
 
 /** Search results: 200 queries, 6 hours. */
-export const searchCache = new LruCache<{ title: string; url: string; snippet: string }[]>(200, 6 * 60 * 60 * 1000);
+export const searchCache = new LruCache<{
+  hits: { title: string; url: string; snippet: string }[];
+  images: { url: string; description: string }[];
+}>(200, 6 * 60 * 60 * 1000);

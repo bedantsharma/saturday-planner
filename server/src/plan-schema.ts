@@ -14,6 +14,7 @@ export const StopSchema = obj({
   diet_ok: bool({ description: "True if it meets the user's diet constraint (or there is none)" }),
   crowd_level: StringEnum(["quiet", "moderate", "busy"] as const, { description: "Expected crowd at that time on a Saturday" }),
   open_saturday: bool({ description: "True only if a source shows it is open at this time on Saturday" }),
+  image_url: opt(str({ description: "A photo of this place: copy one URL exactly from the 'Images' list of web_search or the 'Image' line of fetch_page. Leave it out if none shows this place." })),
 });
 
 export const BackupStopSchema = obj({
@@ -43,7 +44,7 @@ export const PlanSchema = obj({
 export type Stop = {
   start: string; end: string; name: string; area: string; activity: string; cost_inr: number;
   why_it_fits: string; tradeoff: string; source_url: string; diet_ok: boolean;
-  crowd_level: "quiet" | "moderate" | "busy"; open_saturday: boolean;
+  crowd_level: "quiet" | "moderate" | "busy"; open_saturday: boolean; image_url?: string;
 };
 export type Plan = {
   title: string; summary: string; stops: Stop[]; travel_inr: number; total_inr: number; tradeoffs: string[];

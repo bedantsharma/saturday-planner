@@ -15,7 +15,19 @@ const t12 = (hhmm: string) => {
   return `${hh}:${String(m || 0).padStart(2, "0")} ${mer}`;
 };
 
-export function planToA2ui(plan: Plan, opts: { surfaceId: string; budgetInr?: number; people: number; warnings?: string[] }) {
+/** A soft placeholder picture with the place's name, used when no real photo was found. */
+export function placeholderImage(name: string, index: number) {
+  const palettes = [["#f6d365", "#fda085"], ["#a1c4fd", "#c2e9fb"], ["#d4fc79", "#96e6a1"], ["#fbc2eb", "#a6c1ee"], ["#ffecd2", "#fcb69f"]];
+  const [a, b] = palettes[index % palettes.length];
+  const label = name.replace(/[<>&"']/g, "").slice(0, 28);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="340" viewBox="0 0 600 340"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="600" height="340" fill="url(#g)"/><text x="300" y="185" font-family="system-ui, sans-serif" font-size="34" font-weight="600" fill="#1f1d1a" fill-opacity="0.75" text-anchor="middle">${label}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+export function planToA2ui(
+  plan: Plan,
+  opts: { surfaceId: string; budgetInr?: number; people: number; warnings?: string[]; images?: (string | undefined)[] },
+) {
   const c: Component[] = [];
   const text = (id: string, value: string, variant: "body" | "caption" = "body") => {
     c.push({ id, component: "Text", text: value, variant });
@@ -30,26 +42,36 @@ export function planToA2ui(plan: Plan, opts: { surfaceId: string; budgetInr?: nu
   const rootChildren: string[] = [];
 
   // Header
-  text("h_title", `### ${plan.title}`);
+  text("h_title", `## ${plan.title}`);
   text("h_summary", plan.summary);
   c.push({ id: "header", component: "Column", children: ["h_title", "h_summary"] });
   rootChildren.push("header");
 
-  // One card per stop
+  // One image card per stop, laid out in a horizontal list the user can scroll through.
+  const stopCards: string[] = [];
   plan.stops.forEach((s, i) => {
     const p = `s${i}`;
-    text(`${p}_time`, `**${t12(s.start)} – ${t12(s.end)}**`);
-    text(`${p}_cost`, s.cost_inr === 0 ? "Free" : inr(s.cost_inr));
+    const img = opts.images?.[i] ?? placeholderImage(s.name, i);
+    c.push({ id: `${p}_img`, component: "Image", url: img, description: s.name, fit: "cover", variant: "header" });
+    text(`${p}_time`, `**Stop ${i + 1} · ${t12(s.start)} – ${t12(s.end)}**`, "caption");
+    text(`${p}_cost`, `**${s.cost_inr === 0 ? "Free" : inr(s.cost_inr)}**`, "caption");
     c.push({ id: `${p}_top`, component: "Row", children: [`${p}_time`, `${p}_cost`], justify: "spaceBetween" });
-    text(`${p}_name`, `**${s.name}** · ${s.area}`);
+    text(`${p}_name`, `#### ${s.name}`);
+    text(`${p}_area`, `${s.area} · ${s.crowd_level} crowd`, "caption");
     text(`${p}_act`, s.activity);
-    text(`${p}_why`, `Why it fits: ${s.why_it_fits}`);
-    text(`${p}_trade`, `Trade-off: ${s.tradeoff} · Crowd: ${s.crowd_level}`, "caption");
+    text(`${p}_why`, `**Why it fits:** ${s.why_it_fits}`);
+    text(`${p}_trade`, `**Trade-off:** ${s.tradeoff}`, "caption");
     linkButton(`${p}_src`, "Source ↗", s.source_url);
-    c.push({ id: `${p}_col`, component: "Column", children: [`${p}_top`, `${p}_name`, `${p}_act`, `${p}_why`, `${p}_trade`, `${p}_src`] });
+    c.push({
+      id: `${p}_col`,
+      component: "Column",
+      children: [`${p}_img`, `${p}_top`, `${p}_name`, `${p}_area`, `${p}_act`, `${p}_why`, `${p}_trade`, `${p}_src`],
+    });
     c.push({ id: `${p}_card`, component: "Card", child: `${p}_col` });
-    rootChildren.push(`${p}_card`);
+    stopCards.push(`${p}_card`);
   });
+  c.push({ id: "stops", component: "List", children: stopCards, direction: "horizontal", align: "stretch" });
+  rootChildren.push("stops");
 
   // Summary card: total against budget
   const budget = opts.budgetInr;

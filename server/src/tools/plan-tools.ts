@@ -89,7 +89,7 @@ export function checkPlan(plan: Plan, profile: Profile | undefined, ctx: RunCont
   });
 
   const sourceKinds = [...ctx.sources.values()].map((x) => x.kind);
-  if (!sourceKinds.includes("page") && !sourceKinds.includes("builtin"))
+  if (!sourceKinds.includes("page") && !sourceKinds.includes("builtin") && !sourceKinds.includes("previous"))
     problems.push("You haven't read any page yet. Use fetch_page on the source of at least one stop to confirm its hours or prices.");
 
   const travel = travelCost(stops);
@@ -131,6 +131,16 @@ export function createValidatePlanTool(ctx: RunContext): AgentTool<typeof valida
 }
 
 // ---------- show_plan ----------
+
+/**
+ * A real photo for a stop: the one the model picked if a tool actually returned it,
+ * else the preview image of the stop's own source page. Never a URL the model made up.
+ */
+export function pickImage(stop: Stop, ctx: RunContext): string | undefined {
+  if (stop.image_url && ctx.images.has(stop.image_url)) return stop.image_url;
+  for (const [url, info] of ctx.images) if (info.pageUrl && info.pageUrl === stop.source_url) return url;
+  return undefined;
+}
 const showParams = obj({ plan: PlanSchema });
 
 export function createShowPlanTool(ctx: RunContext): AgentTool<typeof showParams> {
@@ -144,13 +154,17 @@ export function createShowPlanTool(ctx: RunContext): AgentTool<typeof showParams
       const profile = ctx.profile as Profile | undefined;
       const { problems } = checkPlan(plan, profile, ctx);
       const surfaceId = `plan-${toolCallId.slice(-10)}`;
+      const images = plan.stops.map((st) => pickImage(st, ctx));
       const messages = planToA2ui(plan, {
         surfaceId,
         budgetInr: profile?.budgetInr,
         people: profile?.people ?? 1,
         warnings: [...(profile?.assumptions ?? []), ...problems],
+        images,
       });
-      ctx.writer.write({ type: "data-a2ui", data: { surfaceId, messages } } as never);
+      // The plan and profile ride along with the cards, so a follow-up message can start from them.
+      const carried = { ...plan, stops: plan.stops.map((st, i) => ({ ...st, image_url: images[i] })) };
+      ctx.writer.write({ type: "data-a2ui", data: { surfaceId, messages, plan: carried, profile } } as never);
       return textResult("Plan shown to the user as cards. Close with one short line, no repetition of the plan.", {
         summary: `${plan.stops.length} stops, ₹${plan.total_inr}`,
         surfaceId,

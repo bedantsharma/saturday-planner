@@ -5,7 +5,7 @@ export interface SeenSource {
   url: string;
   title: string;
   text: string; // snippet or page text, used to check that named places were really found
-  kind: "search" | "page" | "builtin";
+  kind: "search" | "page" | "builtin" | "previous";
 }
 
 export interface RunContext {
@@ -17,6 +17,8 @@ export interface RunContext {
   profile?: unknown;
   plan?: unknown;
   sessionId: string;
+  /** Image URLs seen in search results or page metadata, keyed by URL, with where they came from. */
+  images: Map<string, { description: string; pageUrl?: string }>;
   /** Short random id that tags this run's log lines. */
   runId: string;
 }
@@ -30,6 +32,7 @@ export function newRunContext(writer: UIMessageStreamWriter, sessionId: string):
     usedFallbackData: false,
     sessionId,
     runId: crypto.randomUUID().slice(0, 8),
+    images: new Map(),
   };
 }
 

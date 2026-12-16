@@ -15,11 +15,70 @@ body {
   color: var(--ink);
 }
 
-/* A2UI basic catalog: nudge its CSS variables toward the app's look */
-a2ui-surface,
-.a2ui-host {
+/* A2UI basic catalog: pin it to the app's light look, even when the OS is in dark mode */
+.plan-surface {
+  color-scheme: light;
+  color: var(--ink);
   --a2ui-color-primary: var(--accent);
   --a2ui-font-family: inherit;
+  --a2ui-color-background: var(--bg);
+  --a2ui-color-on-background: var(--ink);
+  --a2ui-color-surface: var(--card);
+  --a2ui-color-on-surface: var(--ink);
+  --a2ui-text-color-text: var(--ink);
+  --a2ui-text-caption-color: #57524a;
+  --a2ui-color-border: var(--line);
+  --a2ui-border-radius: 16px;
+  --a2ui-card-box-shadow: 0 1px 2px rgba(31, 29, 26, 0.06), 0 4px 14px rgba(31, 29, 26, 0.06);
+  --a2ui-card-margin: 0;
+  --a2ui-card-padding: 0 0 12px;
+  --a2ui-image-header-size: 168px;
+  --a2ui-image-border-radius: 0;
+  --a2ui-list-padding: 0;
+}
+
+/* The stops: fixed-width cards in a row that scrolls sideways and snaps to each card */
+.plan-surface .a2ui-list.a2ui-list-horizontal {
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  align-items: stretch;
+  gap: 14px;
+  padding: 4px 2px 14px;
+  margin: 8px 0 12px;
+}
+.plan-surface .a2ui-list-horizontal > .a2ui-list-item-none {
+  flex: 0 0 300px;
+  display: flex;
+  scroll-snap-align: start;
+}
+.plan-surface .a2ui-list-horizontal a2ui-card,
+.plan-surface .a2ui-list-horizontal .a2ui-card {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+/* Inside a stop card: picture edge to edge, text padded below it */
+.plan-surface .a2ui-list-horizontal .a2ui-card a2ui-image {
+  display: block;
+  margin: 0 0 4px;
+}
+.plan-surface .a2ui-list-horizontal .a2ui-card img {
+  width: 100%;
+  object-fit: cover;
+  background: #efe9df;
+}
+.plan-surface .a2ui-list-horizontal .a2ui-card a2ui-text,
+.plan-surface .a2ui-list-horizontal .a2ui-card a2ui-row,
+.plan-surface .a2ui-list-horizontal .a2ui-card a2ui-button {
+  padding-inline: 14px;
+}
+/* Cards outside the row (total, backup) keep normal padding */
+.plan-surface > * .a2ui-card {
+  --a2ui-card-padding: 14px 16px;
+}
+.plan-surface .a2ui-list-horizontal .a2ui-card {
+  --a2ui-card-padding: 0 0 12px;
 }
 
 .chip {

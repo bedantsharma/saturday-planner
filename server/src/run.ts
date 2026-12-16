@@ -1,6 +1,7 @@
 import { createUIMessageStream, type UIMessage } from "ai";
 import { buildAgent, type AgentEvent, getModel } from "./agent.ts";
 import { newRunContext } from "./context.ts";
+import type { Plan } from "./plan-schema.ts";
 import { createRunTracer } from "./tracing.ts";
 
 export function messageText(m: UIMessage) {
@@ -11,6 +12,18 @@ export function messageText(m: UIMessage) {
 }
 
 /** Turns the chat history into one prompt. Each request runs a fresh agent, so the transcript carries context. */
+/** The last plan shown in this chat, carried in the cards' data part. */
+export function previousPlan(messages: UIMessage[]): { plan: Plan; profile?: unknown } | undefined {
+  for (const m of [...messages].reverse()) {
+    if (m.role !== "assistant") continue;
+    for (const part of [...m.parts].reverse()) {
+      const p = part as { type: string; data?: { plan?: Plan; profile?: unknown } };
+      if (p.type === "data-a2ui" && p.data?.plan?.stops?.length) return { plan: p.data.plan, profile: p.data.profile };
+    }
+  }
+  return undefined;
+}
+
 export function buildPrompt(messages: UIMessage[]) {
   const turns = messages.filter((m) => m.role === "user" || m.role === "assistant");
   const last = turns.at(-1);
@@ -23,6 +36,14 @@ export function buildPrompt(messages: UIMessage[]) {
     .filter(Boolean)
     .join("\n");
   const latest = last ? messageText(last) : "";
+  const prev = previousPlan(messages);
+  if (prev) {
+    const brief = {
+      ...prev.plan,
+      stops: prev.plan.stops.map(({ image_url: _img, ...st }) => st),
+    };
+    return `Conversation so far:\n${history}\n\nThe plan you already showed (JSON, already checked against real sources):\n${JSON.stringify(brief)}\n\nLatest message from the user:\n${latest}\n\nThis is a follow-up. Start from the plan above: keep every stop the user didn't ask to change, and don't search again for them. Search and read pages only for new places. If they only want it shown again or worded differently, call validate_plan and show_plan with the same plan. Call parse_preferences only if they changed city, budget, time, mood, interests or constraints.`;
+  }
   return history ? `Conversation so far:\n${history}\n\nLatest message from the user:\n${latest}\n\nCombine everything the user has told you so far.` : latest;
 }
 
@@ -42,6 +63,16 @@ export function runChat(messages: UIMessage[], sessionId: string, opts: { model?
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
       const ctx = newRunContext(writer, sessionId);
+      // A follow-up starts from the last plan: its profile, its sources and its photos.
+      const prev = previousPlan(messages);
+      if (prev) {
+        if (prev.profile) ctx.profile = prev.profile;
+        for (const st of [...prev.plan.stops, ...(prev.plan.backup?.stops ?? [])]) {
+          const area = "area" in st ? st.area : "";
+          ctx.sources.set(st.source_url, { url: st.source_url, title: st.name, text: `${st.name} ${area}`, kind: "previous" });
+          if ("image_url" in st && st.image_url) ctx.images.set(st.image_url, { description: st.name, pageUrl: st.source_url });
+        }
+      }
       const agent = buildAgent(ctx, opts);
       let textId: string | null = null;
       let finalText = "";
@@ -55,6 +86,7 @@ export function runChat(messages: UIMessage[], sessionId: string, opts: { model?
       const runTag = `[run ${ctx.runId}]`;
       const t0 = Date.now();
       const log = (msg: string) => console.log(`${runTag} +${((Date.now() - t0) / 1000).toFixed(1)}s ${msg}`);
+      log(prev ? `follow-up, starting from the last plan (${prev.plan.stops.length} stops)` : "new plan");
       agent.subscribe((e: AgentEvent) => {
         try {
           tracer.onEvent(e, () => agent.state.messages);
