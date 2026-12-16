@@ -16,6 +16,31 @@ export function isRateLimit(text: string | undefined) {
   return t.includes("429") || t.includes("resource_exhausted") || t.includes("resource exhausted") || t.includes("rate limit") || t.includes("quota");
 }
 
+/** Signature value Google documents for replaying function calls the current model did not sign. */
+const SKIP_THOUGHT_SIGNATURE = "skip_thought_signature_validator";
+
+/**
+ * Gemini 3+ rejects a function call in the current turn that has no thought signature, and
+ * pi-ai drops the signatures of calls another model made. So after a mid-run fallback, the
+ * earlier calls (made by the main model) would fail with 400 "missing a thought_signature".
+ * Fill any missing signature with Google's documented skip value before the request goes out.
+ */
+export function fillMissingThoughtSignatures(payload: unknown) {
+  const contents = (payload as { contents?: { role?: string; parts?: Record<string, unknown>[] }[] })?.contents;
+  if (!Array.isArray(contents)) return undefined;
+  let changed = false;
+  for (const c of contents) {
+    if (c?.role !== "model" || !Array.isArray(c.parts)) continue;
+    for (const part of c.parts) {
+      if (part && "functionCall" in part && !part.thoughtSignature) {
+        part.thoughtSignature = SKIP_THOUGHT_SIGNATURE;
+        changed = true;
+      }
+    }
+  }
+  return changed ? payload : undefined;
+}
+
 export function fallbackModelIds(primary: string) {
   return (process.env.MODEL_FALLBACKS ?? "gemini-3.5-flash,gemini-3-flash-preview")
     .split(",")
@@ -32,7 +57,17 @@ export function createRunStreamFn(streamSimple: StreamSimple, getModel: GetModel
     for (let i = 0; i < chain.length; i++) {
       const m = chain[i];
       const last = i === chain.length - 1;
-      const source = await streamSimple(m, context, { ...options, maxRetries: last ? LAST_MODEL_RETRIES : RETRIES_BEFORE_FALLBACK, maxRetryDelayMs: 30_000 });
+      const userOnPayload = options?.onPayload;
+      const source = await streamSimple(m, context, {
+        ...options,
+        maxRetries: last ? LAST_MODEL_RETRIES : RETRIES_BEFORE_FALLBACK,
+        maxRetryDelayMs: 30_000,
+        onPayload: async (payload, mdl) => {
+          const replaced = userOnPayload ? await userOnPayload(payload, mdl) : undefined;
+          const body = replaced ?? payload;
+          return fillMissingThoughtSignatures(body) ?? replaced;
+        },
+      });
       const it = source[Symbol.asyncIterator]();
       const first = await it.next();
       const ev = first.value as AssistantMessageEvent | undefined;
