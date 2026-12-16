@@ -4,7 +4,6 @@ import { type RunContext, textResult } from "../context.ts";
 import { PlanSchema, type Plan, type Stop } from "../plan-schema.ts";
 import type { Profile } from "./parse-preferences.ts";
 import { planToA2ui } from "../a2ui.ts";
-import { savePlan } from "../db.ts";
 
 const CAB_PER_HOP_INR = 250; // typical short city cab ride in a metro, per group
 const MIN_TRAVEL_GAP_MIN = 15;
@@ -148,7 +147,6 @@ export function createShowPlanTool(ctx: RunContext): AgentTool<typeof showParams
         warnings: [...(profile?.assumptions ?? []), ...problems],
       });
       ctx.writer.write({ type: "data-a2ui", data: { surfaceId, messages } } as never);
-      void savePlan(ctx.sessionId, plan, profile);
       return textResult("Plan shown to the user as cards. Close with one short line, no repetition of the plan.", {
         summary: `${plan.stops.length} stops, ₹${plan.total_inr}`,
         surfaceId,

@@ -1,7 +1,7 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { obj, opt, str, int } from "@earendil-works/pi-schema";
 import { type RunContext, textResult } from "../context.ts";
-import { getCachedSearch, putCachedSearch } from "../db.ts";
+import { searchCache, searchKey } from "../lru-cache.ts";
 import { FALLBACK_PLACES, canonicalCity, mapsUrl } from "../fallback-data.ts";
 
 const params = obj({
@@ -41,13 +41,13 @@ export function createWebSearchTool(ctx: RunContext): AgentTool<typeof params> {
       const max = p.max_results ?? 6;
       let hits: SearchHit[] = [];
       let failure: string | undefined;
-      const cached = (await getCachedSearch(p.query)) as SearchHit[] | undefined;
+      const cached = searchCache.get(searchKey(p.query));
       if (cached?.length) {
         hits = cached;
       } else {
         try {
           hits = await tavilySearch(p.query, max, signal);
-          if (hits.length) void putCachedSearch(p.query, hits);
+          if (hits.length) searchCache.set(searchKey(p.query), hits);
         } catch (err) {
           failure = (err as Error).message;
         }

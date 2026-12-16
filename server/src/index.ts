@@ -3,7 +3,7 @@ import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { createUIMessageStreamResponse, type UIMessage } from "ai";
-import { dbEnabled } from "./db.ts";
+import { searchCache } from "./lru-cache.ts";
 import { buildPrompt, runChat } from "./run.ts";
 
 const app = new Hono();
@@ -17,7 +17,7 @@ app.get("/health", (c) =>
     ok: true,
     model: `${process.env.MODEL_PROVIDER ?? "google-vertex"}/${process.env.MODEL_ID ?? "gemini-4-hydrogen"}`,
     search: !!process.env.TAVILY_API_KEY,
-    db: dbEnabled(),
+    searchCache: searchCache.stats(),
     tracing: tracingEnabled,
   }),
 );

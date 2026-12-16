@@ -1,7 +1,6 @@
 import { createUIMessageStream, type UIMessage } from "ai";
 import { buildAgent, type AgentEvent, getModel } from "./agent.ts";
 import { newRunContext } from "./context.ts";
-import { saveMessage } from "./db.ts";
 import { createRunTracer } from "./tracing.ts";
 
 export function messageText(m: UIMessage) {
@@ -93,8 +92,6 @@ export function runChat(messages: UIMessage[], sessionId: string, opts: { model?
           }
         }
       });
-
-      void saveMessage(sessionId, "user", userText);
       try {
         await tracer.run(async () => {
           await agent.prompt(prompt);
@@ -107,7 +104,6 @@ export function runChat(messages: UIMessage[], sessionId: string, opts: { model?
         console.error("[agent]", lastError);
         writer.write({ type: "data-error", data: { message: friendlyError(lastError), retryable: true } } as never);
       }
-      if (finalText) void saveMessage(sessionId, "assistant", finalText);
       writer.write({ type: "data-trace", data: { kind: "end", at: Date.now() } } as never);
     },
     onError: (err) => friendlyError(String((err as Error)?.message ?? err)),

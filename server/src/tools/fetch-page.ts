@@ -2,6 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { int, obj, opt, str } from "@earendil-works/pi-schema";
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
+import { LruCache } from "../lru-cache.ts";
 import { type RunContext, textResult } from "../context.ts";
 
 const WINDOW_CHARS = 6000;
@@ -18,9 +19,9 @@ interface CachedPage {
   via: "direct" | "tavily-extract";
 }
 
-// Whole cleaned pages, kept for 30 minutes and shared across requests.
-const pageCache = new Map<string, CachedPage>();
-const TTL_MS = 30 * 60 * 1000;
+// Whole cleaned pages in an LRU cache (50 pages, 30 minutes), shared across requests.
+// Window 2, 3... of a page are served from here without fetching again.
+const pageCache = new LruCache<CachedPage>(50, 30 * 60 * 1000);
 
 function clean(text: string) {
   return text.replace(/ /g, " ").replace(/[ \t]+/g, " ").replace(/\n\s*\n\s*\n+/g, "\n\n").trim();
@@ -62,7 +63,7 @@ async function fetchViaTavily(url: string, signal?: AbortSignal): Promise<Cached
 
 async function loadPage(url: string, signal?: AbortSignal): Promise<CachedPage> {
   const hit = pageCache.get(url);
-  if (hit && Date.now() - hit.fetchedAt < TTL_MS) return hit;
+  if (hit) return hit;
   let page: CachedPage | undefined;
   let directError: Error | undefined;
   try {
