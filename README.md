@@ -32,8 +32,14 @@ The agent is built with the Pi agent SDK (`@earendil-works/pi-agent-core`): our 
 - **Search down or empty:** falls back to a built-in list of real places for 5 cities (Gurugram, Delhi, Bengaluru, Mumbai, Hyderabad), clearly labelled as approximate in the plan.
 - **Page can't be read:** tries an extract service, then tells the agent to skip it and use another result.
 - **Missing city or budget:** the agent asks instead of guessing (chips to answer in one tap).
+- **Model rate limited:** retries with backoff, then falls back from `MODEL_ID` to the next model in `MODEL_FALLBACKS` (Gemini 3.5 Flash by default) for the rest of the run.
 - **Model error / quota:** a friendly error card with a Try again button; the stream always closes cleanly.
 - **Plan breaks a rule:** blocked from showing until fixed.
+
+### Cards, follow-ups and history
+- Each stop is a card with a photo, shown in a row that scrolls sideways. Photos come only from the search results' image list or the page's own preview image; if none fits, the card gets a soft placeholder with the place's name.
+- Follow-ups ("swap the bookshop for something quieter") start from the last plan: the plan, preferences and its sources travel with the conversation, so the agent keeps the stops you didn't ask to change and only searches for the new one.
+- Past chats are saved in your browser (up to 20) and listed under the form to reopen. There is no sign-in; nothing is stored on the server.
 
 ### Trace
 Every tool call streams to the UI as a step (running → done/failed, duration, expandable input and output). With Langfuse keys set, each turn is also traced as an agent observation with one generation per model call and one span per tool.
@@ -79,6 +85,7 @@ npm run typecheck
 
 ## Trade-offs I made
 - **No database.** Search results and pages are cached in an in-memory LRU cache. It resets on restart, which is fine for a demo and keeps the stack simple.
+- **Chat history in localStorage, no accounts.** Enough for a demo, and nobody's plans sit on a server.
 - **Fixed card template instead of model-written UI.** The agent produces a validated JSON plan; the server turns it into A2UI. The model can't produce broken UI, and validation happens on data, not markup.
 - **Free hosting.** Render's free plan sleeps, so the page pings `/health` on load and shows a "waking" badge.
 
