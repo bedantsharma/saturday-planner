@@ -90,7 +90,11 @@ export function createFetchPageTool(ctx: RunContext): AgentTool<typeof params> {
     description: `Reads a whole web page as clean text and serves it in windows of about ${WINDOW_CHARS} characters. Window 1 fetches and caches the page; ask for window 2, 3... to read further into the same page. Each result says how many windows there are. Use it to check prices, opening hours, menus and whether a place suits the user. If a page can't be read, skip it and try another URL.`,
     parameters: params,
     execute: async (_id, p, signal) => {
-      const page = await loadPage(p.url, signal);
+      // Hard cap so one slow site can't hold up the whole plan.
+      const page = await Promise.race([
+        loadPage(p.url, signal),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("This page took too long to load. Skip it and try another result.")), 25_000)),
+      ]);
       const total = Math.max(1, Math.ceil(page.text.length / WINDOW_CHARS));
       const n = Math.min(p.window ?? 1, total);
       const chunk = page.text.slice((n - 1) * WINDOW_CHARS, n * WINDOW_CHARS);

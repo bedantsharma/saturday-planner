@@ -52,8 +52,21 @@ export function runChat(messages: UIMessage[], sessionId: string, opts: { model?
       const userText = messages.at(-1) ? messageText(messages.at(-1)!) : prompt;
       const tracer = createRunTracer({ sessionId, input: userText, model: `${agent.state.model.provider}/${agent.state.model.id}`, systemPrompt: agent.state.systemPrompt });
 
+      const runTag = `[run ${sessionId.slice(0, 8)}]`;
+      const t0 = Date.now();
+      const log = (msg: string) => console.log(`${runTag} +${((Date.now() - t0) / 1000).toFixed(1)}s ${msg}`);
       agent.subscribe((e: AgentEvent) => {
-        tracer.onEvent(e, () => agent.state.messages);
+        try {
+          tracer.onEvent(e, () => agent.state.messages);
+        } catch (err) {
+          console.warn(runTag, "tracing failed:", (err as Error).message);
+        }
+        if (e.type === "tool_execution_start") log(`tool start ${e.toolName} ${e.toolCallId}`);
+        if (e.type === "tool_execution_end") log(`tool end ${e.toolName} ${e.toolCallId} ${e.isError ? "error" : "ok"} ${e.durationMs ?? "-"}ms`);
+        if (e.type === "message_end" && (e.message as { role?: string }).role === "assistant") {
+          const m = e.message as { stopReason?: string; model?: string };
+          log(`model reply ${m.model ?? ""} stop=${m.stopReason}`);
+        }
         switch (e.type) {
           case "message_update": {
             const ev = e.assistantMessageEvent;

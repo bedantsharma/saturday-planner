@@ -1,6 +1,6 @@
 "use client";
 
-import type { ToolCallMessagePartProps } from "@assistant-ui/react";
+import { useAuiState, type ToolCallMessagePartProps } from "@assistant-ui/react";
 
 type Args = Record<string, unknown>;
 
@@ -45,22 +45,26 @@ function summary(name: string, r: Record<string, unknown> | undefined): string |
 }
 
 export function TraceStep({ toolName, args, result, isError, status }: ToolCallMessagePartProps) {
-  const running = status.type === "running" || (result === undefined && !isError && status.type !== "incomplete");
+  const threadRunning = useAuiState((s) => s.message.status?.type === "running");
+  const pending = result === undefined && !isError;
+  // A step with no result after the run has ended was cut off (for example by a model error).
+  const stopped = pending && (!threadRunning || status.type === "incomplete");
+  const running = pending && !stopped;
   const r = (typeof result === "object" && result !== null ? result : undefined) as Record<string, unknown> | undefined;
-  const failed = isError || status.type === "incomplete";
+  const failed = !!isError || (status.type === "incomplete" && !stopped);
   const errorText = failed ? (typeof result === "string" ? result : (r?.error as string | undefined)) : undefined;
   const ms = typeof r?.durationMs === "number" ? r.durationMs : undefined;
-  const sum = failed ? errorText : summary(toolName, r);
+  const sum = stopped ? "Stopped before it finished" : failed ? errorText : summary(toolName, r);
 
   return (
     <details className="group rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm">
       <summary className="flex cursor-pointer list-none items-center gap-2">
         <span
           className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white ${
-            running ? "animate-pulse bg-amber-400" : failed ? "bg-red-500" : "bg-emerald-500"
+            running ? "animate-pulse bg-amber-400" : stopped ? "bg-gray-400" : failed ? "bg-red-500" : "bg-emerald-500"
           }`}
         >
-          {running ? "" : failed ? "!" : "✓"}
+          {running ? "" : stopped ? "–" : failed ? "!" : "✓"}
         </span>
         <span className="min-w-0 flex-1 truncate">{label(toolName, args as Args)}</span>
         {ms !== undefined && <span className="shrink-0 text-xs text-[var(--muted)]">{(ms / 1000).toFixed(1)}s</span>}

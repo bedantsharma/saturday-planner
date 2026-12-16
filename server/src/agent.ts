@@ -3,6 +3,7 @@ import { createModels } from "@earendil-works/pi-ai";
 import { googleVertexProvider } from "@earendil-works/pi-ai/providers/google-vertex";
 import { googleProvider } from "@earendil-works/pi-ai/providers/google";
 import { type RunContext, nextSaturday } from "./context.ts";
+import { createRunStreamFn } from "./llm.ts";
 import { createParsePreferencesTool } from "./tools/parse-preferences.ts";
 import { createWebSearchTool } from "./tools/web-search.ts";
 import { createFetchPageTool } from "./tools/fetch-page.ts";
@@ -11,7 +12,6 @@ import { createAskUserTool, createEstimateCostTool, createShowPlanTool, createVa
 const PROVIDER = (process.env.MODEL_PROVIDER ?? "google-vertex") as "google-vertex" | "google";
 const MODEL_ID = process.env.MODEL_ID ?? "gemini-4-hydrogen";
 const MAX_TOOL_CALLS = 24;
-const LLM_RETRIES = Number(process.env.LLM_RETRIES ?? 7);
 
 // pi-ai's Vertex provider reads GOOGLE_CLOUD_API_KEY; accept the GOOGLE_API_KEY name too.
 if (!process.env.GOOGLE_CLOUD_API_KEY && process.env.GOOGLE_API_KEY) process.env.GOOGLE_CLOUD_API_KEY = process.env.GOOGLE_API_KEY;
@@ -76,10 +76,10 @@ export function buildAgent(ctx: RunContext, opts: { model?: ReturnType<typeof ge
       tools,
       thinkingLevel: (process.env.THINKING_LEVEL as "low" | "medium" | "high") ?? "low",
     },
-    // Vertex returns 429 "Resource exhausted" when the shared quota is busy. Retry those calls
-    // with backoff (0.5s, 1s, 2s, 4s, then 8s steps) instead of failing the whole plan.
-    streamFn: (model, context, options) =>
-      models.streamSimple(model, context, { ...options, maxRetries: LLM_RETRIES, maxRetryDelayMs: 30_000 }),
+    // Retries 429s with backoff, then falls back to MODEL_FALLBACKS (see llm.ts).
+    streamFn: createRunStreamFn(models.streamSimple.bind(models), (id) => models.getModel(PROVIDER, id) ?? undefined, (msg) =>
+      console.warn(`[llm ${ctx.sessionId.slice(0, 8)}] ${msg}`),
+    ),
     getApiKey: apiKeyFor,
     toolExecution: "parallel",
     beforeToolCall: async ({ toolCall }) => {
