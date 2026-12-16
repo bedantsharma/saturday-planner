@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #faf7f2;
+  --ink: #1f1d1a;
+  --muted: #6b665e;
+  --line: #e7e1d6;
+  --accent: #d9480f;
+  --card: #ffffff;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* A2UI basic catalog: nudge its CSS variables toward the app's look */
+a2ui-surface,
+.a2ui-host {
+  --a2ui-color-primary: var(--accent);
+  --a2ui-font-family: inherit;
+}
+
+.chip {
+  @apply rounded-full border border-[var(--line)] bg-white px-3 py-1 text-sm hover:border-[var(--accent)] hover:text-[var(--accent)] transition;
+}
