@@ -61,24 +61,22 @@ body {
 /* Inside a stop card: picture edge to edge, text padded below it */
 .plan-surface .a2ui-list-horizontal .a2ui-card a2ui-image {
   display: block;
-  margin: 0 0 4px;
+  margin: 0 -14px 4px;
 }
 .plan-surface .a2ui-list-horizontal .a2ui-card img {
   width: 100%;
   object-fit: cover;
   background: #efe9df;
 }
-.plan-surface .a2ui-list-horizontal .a2ui-card a2ui-text,
-.plan-surface .a2ui-list-horizontal .a2ui-card a2ui-row,
-.plan-surface .a2ui-list-horizontal .a2ui-card a2ui-button {
-  padding-inline: 14px;
-}
+/* Text components render with display: contents, so the card itself
+   carries the side padding and the photo bleeds back out to the edges. */
 /* Cards outside the row (total, backup) keep normal padding */
 .plan-surface > * .a2ui-card {
   --a2ui-card-padding: 14px 16px;
 }
 .plan-surface .a2ui-list-horizontal .a2ui-card {
-  --a2ui-card-padding: 0 0 12px;
+  --a2ui-card-padding: 0 14px 12px;
+  overflow: hidden;
 }
 
 .chip {
