@@ -52,7 +52,7 @@ export function runChat(messages: UIMessage[], sessionId: string, opts: { model?
       const userText = messages.at(-1) ? messageText(messages.at(-1)!) : prompt;
       const tracer = createRunTracer({ sessionId, input: userText, model: `${agent.state.model.provider}/${agent.state.model.id}`, systemPrompt: agent.state.systemPrompt });
 
-      const runTag = `[run ${sessionId.slice(0, 8)}]`;
+      const runTag = `[run ${ctx.runId}]`;
       const t0 = Date.now();
       const log = (msg: string) => console.log(`${runTag} +${((Date.now() - t0) / 1000).toFixed(1)}s ${msg}`);
       agent.subscribe((e: AgentEvent) => {

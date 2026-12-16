@@ -17,6 +17,8 @@ export interface RunContext {
   profile?: unknown;
   plan?: unknown;
   sessionId: string;
+  /** Short random id that tags this run's log lines. */
+  runId: string;
 }
 
 export function newRunContext(writer: UIMessageStreamWriter, sessionId: string): RunContext {
@@ -27,6 +29,7 @@ export function newRunContext(writer: UIMessageStreamWriter, sessionId: string):
     lastValidationOk: false,
     usedFallbackData: false,
     sessionId,
+    runId: crypto.randomUUID().slice(0, 8),
   };
 }
 

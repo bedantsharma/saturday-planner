@@ -78,7 +78,7 @@ export function buildAgent(ctx: RunContext, opts: { model?: ReturnType<typeof ge
     },
     // Retries 429s with backoff, then falls back to MODEL_FALLBACKS (see llm.ts).
     streamFn: createRunStreamFn(models.streamSimple.bind(models), (id) => models.getModel(PROVIDER, id) ?? undefined, (msg) =>
-      console.warn(`[llm ${ctx.sessionId.slice(0, 8)}] ${msg}`),
+      console.warn(`[llm ${ctx.runId}] ${msg}`),
     ),
     getApiKey: apiKeyFor,
     toolExecution: "parallel",
