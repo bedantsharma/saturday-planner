@@ -47,7 +47,7 @@ body {
   margin: 8px 0 12px;
 }
 .plan-surface .a2ui-list-horizontal > .a2ui-list-item-none {
-  flex: 0 0 300px;
+  flex: 0 0 min(320px, 85%);
   display: flex;
   scroll-snap-align: start;
 }
@@ -83,4 +83,23 @@ body {
 
 .chip {
   @apply rounded-full border border-[var(--line)] bg-white px-3 py-1 text-sm hover:border-[var(--accent)] hover:text-[var(--accent)] transition;
+}
+
+/* Compact text inside stop cards; captions upright so they read as notes, not asides */
+.plan-surface em,
+.plan-surface .a2ui-text-caption,
+.plan-surface [class*="caption"] {
+  font-style: normal;
+}
+.plan-surface .a2ui-list-horizontal .a2ui-card p {
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+.plan-surface .a2ui-list-horizontal .a2ui-card a2ui-row p {
+  font-size: 13px;
+  color: #57524a;
+}
+.plan-surface .a2ui-list-horizontal .a2ui-card h4 {
+  font-weight: 650;
+  font-size: 17px;
 }

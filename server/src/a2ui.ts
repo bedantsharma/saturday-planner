@@ -53,14 +53,14 @@ export function planToA2ui(
     const p = `s${i}`;
     const img = opts.images?.[i] ?? placeholderImage(s.name, i);
     c.push({ id: `${p}_img`, component: "Image", url: img, description: s.name, fit: "cover", variant: "header" });
-    text(`${p}_time`, `**Stop ${i + 1} · ${t12(s.start)} – ${t12(s.end)}**`, "caption");
-    text(`${p}_cost`, `**${s.cost_inr === 0 ? "Free" : inr(s.cost_inr)}**`, "caption");
+    text(`${p}_time`, `**Stop ${i + 1} · ${t12(s.start)} – ${t12(s.end)}**`);
+    text(`${p}_cost`, `**${s.cost_inr === 0 ? "Free" : inr(s.cost_inr)}**`);
     c.push({ id: `${p}_top`, component: "Row", children: [`${p}_time`, `${p}_cost`], justify: "spaceBetween" });
     text(`${p}_name`, `#### ${s.name}`);
     text(`${p}_area`, `${s.area} · ${s.crowd_level} crowd`, "caption");
     text(`${p}_act`, s.activity);
     text(`${p}_why`, `**Why it fits:** ${s.why_it_fits}`);
-    text(`${p}_trade`, `**Trade-off:** ${s.tradeoff}`, "caption");
+    text(`${p}_trade`, `Trade-off: ${s.tradeoff}`, "caption");
     linkButton(`${p}_src`, "Source ↗", s.source_url);
     c.push({
       id: `${p}_col`,
