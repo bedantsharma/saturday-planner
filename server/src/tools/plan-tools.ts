@@ -88,6 +88,10 @@ export function checkPlan(plan: Plan, profile: Profile | undefined, ctx: RunCont
     else if (!nameFoundIn(s.name, src.text)) problems.push(`${s.name}: the name doesn't appear in its source. Use a place named in the source, or read the page with fetch_page.`);
   });
 
+  const sourceKinds = [...ctx.sources.values()].map((x) => x.kind);
+  if (!sourceKinds.includes("page") && !sourceKinds.includes("builtin"))
+    problems.push("You haven't read any page yet. Use fetch_page on the source of at least one stop to confirm its hours or prices.");
+
   const travel = travelCost(stops);
   const realTotal = stops.reduce((sum, s) => sum + s.cost_inr, 0) + travel.cost;
   if (Math.abs(realTotal - plan.total_inr) > 50) problems.push(`total_inr says ₹${plan.total_inr} but stops plus travel come to ₹${realTotal}. Use estimate_cost.`);

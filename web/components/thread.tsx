@@ -60,11 +60,46 @@ function Welcome() {
   );
 }
 
+// The form sends "Plan my Saturday:" plus JSON. Show it as a short readable card instead of raw JSON.
+function FormRequest({ data }: { data: Record<string, unknown> }) {
+  const list = (v: unknown) => (Array.isArray(v) ? v.join(", ") : typeof v === "string" ? v : "");
+  const rows: [string, string][] = [
+    ["City", list(data.city)],
+    ["Budget", list(data.budget)],
+    ["Time", list(data.available_time)],
+    ["Mood", list(data.mood)],
+    ["Interests", list(data.interests)],
+    ["Constraints", list(data.constraints)],
+  ].filter(([, v]) => v) as [string, string][];
+  return (
+    <div className="space-y-0.5">
+      <p className="font-medium">Plan my Saturday</p>
+      {rows.map(([k, v]) => (
+        <p key={k}>
+          <span className="text-white/60">{k}:</span> {v}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function UserText({ text }: { text: string }) {
+  const m = text.match(/^Plan my Saturday:\s*(\{[\s\S]*\})\s*$/);
+  if (m) {
+    try {
+      return <FormRequest data={JSON.parse(m[1])} />;
+    } catch {
+      /* fall through to plain text */
+    }
+  }
+  return <>{text}</>;
+}
+
 function UserMessage() {
   return (
     <MessagePrimitive.Root className="flex justify-end">
       <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-[var(--ink)] px-4 py-2 text-sm text-white">
-        <MessagePrimitive.Parts />
+        <MessagePrimitive.Parts components={{ Text: UserText }} />
       </div>
     </MessagePrimitive.Root>
   );
