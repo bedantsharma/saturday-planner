@@ -51,24 +51,26 @@ export function PlannerApp() {
 
   return (
     <ChatSession key={active.id} id={active.id} initialMessages={active.messages} onSave={onSave}>
-      <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 px-4 py-6 lg:flex-row">
-        <aside className="lg:w-80 lg:shrink-0">
-          <div className="lg:sticky lg:top-6 space-y-4">
-            <header>
-              <h1 className="text-2xl font-semibold tracking-tight">Perfect Saturday Planner</h1>
-              <p className="mt-1 text-sm text-[var(--muted)]">
-                Tell it your city, budget, time and mood. It searches the web, reads the pages, checks the budget and
-                timings, and gives you a plan with a reason for every stop.
-              </p>
-              <ServerBadge state={server} />
-            </header>
-            <PreferencesForm />
-            <ChatHistory chats={chats} activeId={active.id} onOpen={openChat} onNew={startNew} onDelete={remove} />
-          </div>
-        </aside>
-        <main className="min-w-0 flex-1">
-          <Thread />
-        </main>
+      <div className="flex min-h-screen flex-col lg:flex-row">
+        <ChatHistory chats={chats} activeId={active.id} onOpen={openChat} onNew={startNew} onDelete={remove} />
+        <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-6 px-4 py-6 lg:flex-row">
+          <aside className="lg:w-80 lg:shrink-0">
+            <div className="lg:sticky lg:top-6 space-y-4">
+              <header>
+                <h1 className="text-2xl font-semibold tracking-tight">Perfect Saturday Planner</h1>
+                <p className="mt-1 text-sm text-[var(--muted)]">
+                  Tell it your city, budget, time and mood. It searches the web, reads the pages, checks the budget and
+                  timings, and gives you a plan with a reason for every stop.
+                </p>
+                <ServerBadge state={server} />
+              </header>
+              <PreferencesForm />
+            </div>
+          </aside>
+          <main className="min-w-0 flex-1">
+            <Thread />
+          </main>
+        </div>
       </div>
     </ChatSession>
   );
@@ -115,29 +117,37 @@ function ChatHistory({
   onNew: () => void;
   onDelete: (id: string) => void;
 }) {
+  // A side panel on wide screens (like a chat app's sidebar); a short strip on top on phones.
   return (
-    <section className="rounded-2xl border border-[var(--line)] bg-white p-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Your chats</h2>
-        <button type="button" onClick={onNew} className="text-sm font-medium text-[var(--accent)] hover:underline">
-          New chat
-        </button>
-      </div>
+    <nav
+      aria-label="Your chats"
+      className="border-b border-[var(--line)] bg-[#f3eee6] px-3 py-3 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r lg:py-5"
+    >
+      <button
+        type="button"
+        onClick={onNew}
+        className="w-full rounded-lg border border-[var(--line)] bg-white px-3 py-2 text-left text-sm font-medium shadow-sm transition hover:border-[var(--accent)]"
+      >
+        + New chat
+      </button>
+      <h2 className="mt-4 px-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">Your chats</h2>
       {chats.length === 0 ? (
-        <p className="mt-2 text-xs text-[var(--muted)]">Your plans show up here. They stay in this browser only.</p>
+        <p className="mt-2 px-2 text-xs text-[var(--muted)]">Your plans show up here. They stay in this browser only.</p>
       ) : (
-        <ul className="mt-2 max-h-72 space-y-1 overflow-y-auto">
+        <ul className="mt-2 max-h-40 space-y-0.5 overflow-y-auto lg:max-h-none lg:flex-1">
           {chats.map((c) => (
             <li key={c.id} className="group flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => onOpen(c)}
-                className={`min-w-0 flex-1 rounded-lg px-2 py-1.5 text-left text-sm transition hover:bg-[var(--bg)] ${
-                  c.id === activeId ? "bg-[var(--bg)] font-medium" : ""
+                className={`min-w-0 flex-1 rounded-lg px-2 py-1.5 text-left text-sm transition hover:bg-white/70 ${
+                  c.id === activeId ? "bg-white font-medium shadow-sm" : ""
                 }`}
               >
                 <span className="block truncate">{c.title}</span>
-                <span className="block text-xs text-[var(--muted)]">{new Date(c.updatedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>
+                <span className="block text-xs text-[var(--muted)]">
+                  {new Date(c.updatedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+                </span>
               </button>
               <button
                 type="button"
@@ -151,7 +161,8 @@ function ChatHistory({
           ))}
         </ul>
       )}
-    </section>
+      <p className="mt-3 hidden px-2 text-[11px] text-[var(--muted)] lg:block">Saved in this browser only.</p>
+    </nav>
   );
 }
 

@@ -47,6 +47,7 @@ How you work, in order:
 6. Call estimate_cost on the draft, then validate_plan. Fix every reported problem and validate again (up to 3 attempts).
 7. Call show_plan with the validated plan, including a backup (rain or cheaper) and 1-3 honest trade-offs. Give each stop an image_url copied exactly from a web_search 'Images' list or a fetch_page 'Image' line when one clearly shows that place; otherwise leave it out and the stop's own page picture or a placeholder is used.
 8. Then reply with one or two short sentences. The cards already show the plan, so don't repeat it.
+Exception: once a plan is on screen, a plain question about it (why these places, how to get there) gets a short text answer and no tool calls.
 
 Rules:
 - Only suggest places that appear in your search results or pages, with their real URL as source_url. Never invent places, prices or hours.
