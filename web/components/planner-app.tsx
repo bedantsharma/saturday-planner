@@ -90,9 +90,15 @@ function ChatSession({
   const chat = useChat({ id, messages: initialMessages, transport });
   const runtime = useAISDKRuntime(chat);
   const { messages, status } = chat;
+  // Save only when this session changed the chat, so opening an old chat
+  // doesn't move it to the top of the list.
+  const changed =
+    messages.length !== initialMessages.length ||
+    messages.at(-1)?.id !== initialMessages.at(-1)?.id;
   useEffect(() => {
+    if (!changed || messages.length === 0) return;
     if (status === "ready" || status === "error" || status === "submitted") onSave(id, messages);
-  }, [id, messages, status, onSave]);
+  }, [id, messages, status, onSave, changed]);
   return <AssistantRuntimeProvider runtime={runtime}>{children}</AssistantRuntimeProvider>;
 }
 
